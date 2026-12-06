@@ -1,6 +1,7 @@
 
 import json
 import os
+import ssl
 import stat
 from decimal import Decimal
 from uuid import uuid4
@@ -89,6 +90,14 @@ def test_key_validation_exact_pair_and_settings_protection(standalone, monkeypat
     client, setup, _, _ = standalone
     requests = mock_provider(monkeypatch)
     monkeypatch.setenv("SSLKEYLOGFILE", str(tmp_path / "uncreated" / "tls.log"))
+    trust_calls = []
+    load_default_certs = ssl.SSLContext.load_default_certs
+
+    def track_system_trust(context, purpose):
+        trust_calls.append(purpose)
+        load_default_certs(context, purpose)
+
+    monkeypatch.setattr(ssl.SSLContext, "load_default_certs", track_system_trust)
     assert not client.get("/api/setup/status").json()["ready"]
     assert call(client, setup, "save", KEY).status_code == 409
     rejected = call(client, setup, "test-key", {**KEY, "key": "offline-wrong"})
@@ -96,6 +105,7 @@ def test_key_validation_exact_pair_and_settings_protection(standalone, monkeypat
     assert "Simulated secret provider detail" not in rejected.text
     assert len(requests) == 1
     assert call(client, setup, "test-key", KEY).status_code == 200
+    assert trust_calls and all(purpose == ssl.Purpose.SERVER_AUTH for purpose in trust_calls)
     assert len(requests) == 2
     url, outgoing = requests[-1]
     assert url == "https://api.openai.com/v1/chat/completions"

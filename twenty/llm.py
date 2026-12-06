@@ -29,6 +29,7 @@ class BadReply(RuntimeError):
 
 def _official_http_options():
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_default_certs(ssl.Purpose.SERVER_AUTH)
     context.load_verify_locations(cafile=certifi.where())
     return {"verify": context, "trust_env": False, "follow_redirects": False}
 
