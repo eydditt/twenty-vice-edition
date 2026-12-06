@@ -13,7 +13,7 @@ SOURCE_TREES = (
     "frontend/app", "frontend/public", "frontend/server", "frontend/tests",
 )
 SOURCE_FILES = (
-    ".env.example", ".gitignore", "README.md", "DEVELOPING.md", "ARCHITECTURE.md", "submission.md",
+    ".env.example", ".gitignore", "README.md", "DEVELOPING.md", "SUBMISSION_CHECKLIST.md", "ARCHITECTURE.md", "submission.md",
     "submission/estimate.md", "submission/cost_report.md", "submission/cost_report.csv", "docs/first-run-setup.png",
     "alembic.ini", "alembic-sqlite.ini", "meter.py", "report.py", "pytest.ini", "requirements.txt",
     "requirements-dev.txt", "start-local.cmd", "start-local.ps1", "frontend/.env.example",

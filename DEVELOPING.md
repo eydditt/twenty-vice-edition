@@ -1,7 +1,7 @@
 
 # Developing TWENTY
 
-If the repository is private, ask the owner to invite you through **Settings → Collaborators**. Accept the invitation and run `git clone https://github.com/eydditt/twenty-vice-edition.git`. If forking is enabled, contributors can fork, clone their fork and open a pull request to the original. Use `git switch -c feature/<short-name>`, make small commits, and describe the checks you ran in the pull request.
+The repository is public, so you can clone it directly with `git clone https://github.com/eydditt/twenty-vice-edition.git`. If its visibility is changed to private, the owner must invite you through **Settings → Collaborators** before you can clone it. Outside contributors can fork the repository and open a pull request. Use `git switch -c feature/<short-name>`, make small commits, and describe the checks you ran in the pull request.
 
 ## Source requirements
 
@@ -69,12 +69,16 @@ PyInstaller bundles the interpreter, Tcl/Tk and dependencies. Inno Setup creates
 
 ## Benchmark and release
 
-Use the following command to preview the benchmark request and cost limits offline.
+The benchmark is a real paid OpenAI API run, not a simulation. The script is deliberately budget-limited to 20 games, at most 400 requests, and US$0.27 estimated exposure before applicable taxes.
+
+Preview the request and cost ceiling without making API calls:
 
 ```sh
 python -m report --runs 20 --max-requests 400 --max-usd 0.27 --plan
 ```
 
-After the owner explicitly approves the cost, replace `--plan` with `--approve-paid --write-submission`. The budget reserves up to 4,096 input and 512 output tokens per request, including parsing retries and requests with unknown usage. The report writes timestamped raw results to `reports/` and copies final reports to `submission/` only when the run satisfies the target.
+To produce the required measured files, add an `OPENAI_API_KEY` repository Actions secret (Settings → Secrets and variables → Actions), then open **Actions → Paid 20-game benchmark → Run workflow** on the `main` branch and explicitly tick the `approve_paid` input. The workflow runs the same capped benchmark, uploads the raw output, and commits `submission/cost_report.md`, `submission/cost_report.csv`, and the measured `submission/estimate.md` only when all 20 games complete with known usage. Never put the API key in the repository, an issue, or a chat message. The key is read only from the GitHub Actions secret.
 
-Never stage the raw workspace with `git add .`. Use `python installer/verify_release.py --source` and `--stage` for the explicit source allow-list, then `--git` to scan the staged blobs. Keep credential files, local settings, databases, test data, reports, build outputs and archives private. After publication approval, build both installers and attach them with their checksums to the release. Invite the instructor to the private repository before sharing its URL.
+The `.github/workflows/release.yml` workflow runs backend tests against PostgreSQL, frontend checks, browser end-to-end tests, and native packaging checks. It builds the Windows installer on Windows and the Linux `.deb` on Ubuntu 22.04, runs package smoke tests, and attaches both installers and SHA-256 checksums to a GitHub Release. The initial submission-release commit publishes `v1.0.0`; future releases are created by pushing a `vX.Y.Z` tag.
+
+Never stage the raw workspace with `git add .`. Use `python installer/verify_release.py --source` and `--stage` for the explicit source allow-list, then `--git` to scan the staged blobs. Keep credential files, local settings, databases, test data, raw reports, build outputs, and archives private. The repository is public and can be submitted directly; no instructor invitation is needed while it remains public.
