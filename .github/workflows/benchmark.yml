@@ -68,6 +68,27 @@ jobs:
           test -s submission/estimate.md
           python installer/verify_release.py --source
 
+      - name: Add measured average game cost to README
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          report = Path("submission/cost_report.md").read_text(encoding="utf-8")
+          match = re.search(r"^\|\s*\d+\s*\|\s*\$(\d+\.\d{6})\s*\|", report, re.MULTILINE)
+          if match is None:
+              raise SystemExit("The measured average game cost could not be read from the report.")
+          average = match.group(1)
+          readme_path = Path("README.md")
+          readme = readme_path.read_text(encoding="utf-8")
+          pending = "The measured average cost per game is pending the required 20-game benchmark;"
+          measured = f"The measured average cost per game is ${average} USD (20-game benchmark);"
+          if pending not in readme:
+              raise SystemExit("The README benchmark placeholder was not found; refusing to guess where to write the result.")
+          readme_path.write_text(readme.replace(pending, measured), encoding="utf-8", newline="\n")
+          print(f"Updated README with measured average game cost: ${average} USD.")
+          PY
+
       - name: Upload benchmark evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -86,7 +107,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add submission/cost_report.md submission/cost_report.csv submission/estimate.md
+          git add README.md submission/cost_report.md submission/cost_report.csv submission/estimate.md
           python installer/verify_release.py --git
           if ! git diff --cached --quiet; then
             git commit -m "Add measured 20-game AI benchmark"
