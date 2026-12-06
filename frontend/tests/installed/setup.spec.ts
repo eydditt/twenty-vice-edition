@@ -44,15 +44,18 @@ test('installed first run validates the exact model and key, then plays offline'
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).toHaveURL(/\/menu$/)
 
-  const id = await page.evaluate(async () => {
+  async function launch(mode: 'practice' | 'ai') {
+    return page.evaluate(async (mode) => {
     const me = await fetch('/api/auth/me')
     const game = await fetch('/api/games', {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': me.headers.get('x-csrf-token') ?? '' },
-      body: JSON.stringify({ mode: 'practice' }),
+      body: JSON.stringify({ mode }),
     })
-    if (game.status !== 201) throw new Error('Practice launch failed.')
+    if (game.status !== 201) throw new Error('Game launch failed.')
     return (await game.json()).id as string
-  })
+    }, mode)
+  }
+  const id = await launch('practice')
   await page.goto('/game/' + id)
   await page.getByLabel('Question or guess').fill('Is it an animal?')
   await page.getByRole('button', { name: 'Ask', exact: true }).click()
@@ -68,5 +71,17 @@ test('installed first run validates the exact model and key, then plays offline'
   await page.getByRole('link', { name: 'OpenAI and password recovery' }).click()
   await expect(key).toHaveValue('')
   await expect(key).toHaveAttribute('placeholder', /^••••.{4}$/)
+
+  const aiId = await launch('ai')
+  await page.goto('/game/' + aiId)
+  await page.getByLabel('Question or guess').fill('Is this key revoked?')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(page).toHaveURL(/\/setup\?next=/)
+  await expect(page.getByText('OpenAI rejected your key or model. Test and save an updated configuration.')).toBeVisible()
+  await testKey.click()
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(page).toHaveURL(new RegExp('/game/' + aiId + '$'))
+  await expect(page.getByRole('progressbar', { name: 'Moves remaining' })).toHaveAttribute('aria-valuenow', '19')
   expect(faults).toEqual([])
 })

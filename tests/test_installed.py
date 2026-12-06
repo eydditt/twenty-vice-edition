@@ -85,9 +85,10 @@ def test_static_paths_and_setup_authorization(standalone):
         assert remote.get("/api/setup/status").status_code == 403
 
 
-def test_key_validation_exact_pair_and_settings_protection(standalone, monkeypatch):
+def test_key_validation_exact_pair_and_settings_protection(standalone, monkeypatch, tmp_path):
     client, setup, _, _ = standalone
     requests = mock_provider(monkeypatch)
+    monkeypatch.setenv("SSLKEYLOGFILE", str(tmp_path / "uncreated" / "tls.log"))
     assert not client.get("/api/setup/status").json()["ready"]
     assert call(client, setup, "save", KEY).status_code == 409
     rejected = call(client, setup, "test-key", {**KEY, "key": "offline-wrong"})

@@ -137,8 +137,38 @@ def smoke_test(server, worker, origin):
         urlopen(origin + "/api/missing", timeout=3)
     except HTTPError as error:
         if error.code == 404:
+            smoke_test_model()
             return
     raise RuntimeError("Unknown API route did not return 404.")
+
+
+def smoke_test_model():
+    import json
+
+    import httpx
+
+    from twenty.llm import test_openai_key
+
+    original = httpx.HTTPTransport.handle_request
+    seen = []
+
+    def test_response(_transport, request):
+        if str(request.url) != "https://api.openai.com/v1/chat/completions":
+            raise RuntimeError("Unexpected model endpoint.")
+        body = json.loads(request.content)
+        seen.append(body)
+        return httpx.Response(200, json={
+            "id": "local-smoke", "object": "chat.completion", "created": 1, "model": "gpt-6-luna",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": '{"answer":"yes"}'},
+                         "finish_reason": "stop"}],
+        })
+
+    httpx.HTTPTransport.handle_request = test_response
+    try:
+        if not test_openai_key("local-smoke-placeholder", "gpt-6-luna") or len(seen) != 1:
+            raise RuntimeError("Bundled model client did not complete the setup test.")
+    finally:
+        httpx.HTTPTransport.handle_request = original
 
 
 def remove_player_data(directory: Path):

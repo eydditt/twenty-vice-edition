@@ -5,9 +5,11 @@ import sys
 import tempfile
 from unittest.mock import patch
 
+import httpx
 import uvicorn
 from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
+from openai import AuthenticationError
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
@@ -20,6 +22,9 @@ from backend.installed import LocalSetup, create_installed_app
 def reply(model, messages):
     if model.openai_api_key.get_secret_value() != "fixture-good-key":
         return AIMessage(content="Invalid mock key")
+    if messages[-1].content == "Is this key revoked?":
+        request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+        raise AuthenticationError("Simulated revoked key", response=httpx.Response(401, request=request), body=None)
     return AIMessage(content='{"answer":"yes"}')
 
 

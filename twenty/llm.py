@@ -1,11 +1,13 @@
 
 import json
 import re
+import ssl
 import time
 from contextvars import ContextVar
 from functools import lru_cache
 from typing import TypeVar
 
+import certifi
 import httpx
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
@@ -25,6 +27,12 @@ class BadReply(RuntimeError):
     pass
 
 
+def _official_http_options():
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cafile=certifi.where())
+    return {"verify": context, "trust_env": False, "follow_redirects": False}
+
+
 def _build_llm(api_key, model, *, limit=None, official=False, transport=None):
     sampling = {"reasoning_effort": "low"} if model.startswith("gpt-6") else {}
     if not sampling and not model.startswith(("gpt-5", "o1", "o3", "o4")):
@@ -32,9 +40,11 @@ def _build_llm(api_key, model, *, limit=None, official=False, transport=None):
     if limit is not None:
         sampling["max_tokens"] = limit
     if official:
+        options = _official_http_options()
         sampling.update(
             base_url="https://api.openai.com/v1", use_responses_api=False, stream_usage=False,
-            http_client=transport or httpx.Client(trust_env=False, follow_redirects=False),
+            openai_proxy="", http_client=transport if transport is not None else httpx.Client(**options),
+            http_async_client=httpx.AsyncClient(**options),
         )
     return ChatOpenAI(model=model, api_key=api_key, timeout=10, max_retries=0, **sampling)
 
@@ -83,7 +93,7 @@ def ask(system: str, user: str):
     else:
         try:
             model = _get_llm()
-        except (RuntimeError, APIError, ValidationError):
+        except (RuntimeError, OSError, APIError, ValidationError):
             raise BadReply("The model is unavailable.") from None
         if model is _rejected_client:
             raise BadReply("Review the AI key and model in Settings.")
@@ -108,13 +118,13 @@ def ask_json(system: str, user: str, shape: type[Response], tries: int = 2, *, r
 def test_openai_key(api_key: str, model: str) -> bool:
     from twenty.models import Reply
 
-    with httpx.Client(trust_env=False, follow_redirects=False) as transport:
-        try:
+    try:
+        with httpx.Client(**_official_http_options()) as transport:
             client = _build_llm(api_key, model, limit=256, official=True, transport=transport)
             return ask_json(
                 "Answer yes for correct arithmetic.",
                 "Does 2 + 2 equal 4?", Reply, tries=1,
                 request=lambda system, user: _invoke(client, system, user, record=False),
             ).answer == "yes"
-        except (BadReply, RuntimeError, APIError, ValidationError, ValueError):
-            return False
+    except (BadReply, RuntimeError, OSError, APIError, ValidationError, ValueError):
+        return False

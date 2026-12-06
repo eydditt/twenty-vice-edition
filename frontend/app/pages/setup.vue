@@ -1,6 +1,9 @@
 
 <script setup lang="ts">
+import { safeReturnPath } from '~/utils/game'
+
 const installed = useInstalled()
+const route = useRoute()
 useSeoMeta({ title: 'Local setup · TWENTY' })
 
 const model = ref('gpt-6-luna')
@@ -80,7 +83,7 @@ function save() {
     key.value = ''
     password.value = ''
     await installed.refresh()
-    await navigateTo('/login')
+    await navigateTo(route.query.next ? safeReturnPath(route.query.next) : '/login')
   }, 'Review your email settings and test the key before saving.')
 }
 </script>

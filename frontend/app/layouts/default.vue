@@ -9,6 +9,11 @@ const { reduced, settings } = usePreferences()
 const sound = useSound()
 let cleanup: (() => void) | undefined
 watch(() => route.path, () => { expanded.value = false })
+watch(() => installed.value?.rejected, (rejected) => {
+  if (rejected && route.path !== '/setup') {
+    void navigateTo({ path: '/setup', query: { next: route.path } })
+  }
+}, { immediate: true, flush: 'post' })
 onMounted(() => {
   const unmountPreferences = mountPreferences()
   const unmountSound = sound.mount()

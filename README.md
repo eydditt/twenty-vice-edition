@@ -6,8 +6,8 @@ Walk through ten neon-noir districts, find each district's Informant, and identi
 
 Download the Windows or Linux installer from the [GitHub Releases page](https://github.com/eydditt/twenty-vice-edition/releases). The release workflow builds both native packages and publishes their SHA-256 checksums after the automated checks pass.
 
-- **Windows 10/11 (64-bit):** `TWENTY-Vice-Setup-1.0.0.exe`
-- **Ubuntu 22.04+/Debian 12+ (64-bit):** `TWENTY-Vice-1.0.0.deb`
+- **Windows 10/11 (64-bit):** `TWENTY-Vice-Setup-<version>.exe`
+- **Ubuntu 22.04+/Debian 12+ (64-bit):** `TWENTY-Vice-<version>.deb`
 
 1. Download the installer for your operating system from Releases.
 2. On Windows, run the installer and follow the prompts. Because the installer is unsigned, SmartScreen may appear. After checking that the file and SHA-256 checksum came from this repository's release, choose **More info**, then **Run anyway**. On Linux, open the downloaded `.deb` package and select **Install**.
