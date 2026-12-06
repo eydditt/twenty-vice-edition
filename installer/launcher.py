@@ -13,7 +13,7 @@ import uvicorn
 
 from backend.config import default_sqlite_path
 from backend.installed import LocalSetup, create_installed_app
-from backend.local_settings import protect, settings_directory
+from backend.local_settings import SETTING_NAMES, protect, settings_directory
 
 
 def listen() -> socket.socket:
@@ -54,7 +54,7 @@ def bundle_root() -> Path:
     return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 
 
-def run(window: tk.Tk | None):
+def run(window: tk.Tk | None, *, resume: str | None = None):
     os.umask(0o077)
     for name in ("LANGCHAIN_TRACING_V2", "LANGCHAIN_TRACING", "LANGSMITH_TRACING", "LANGSMITH_TRACING_V2"):
         os.environ[name] = "false"
@@ -98,11 +98,10 @@ def run(window: tk.Tk | None):
 
         if window is None:
             try:
-                smoke_test(server, worker, origin)
+                return smoke_test(server, worker, setup, resume)
             finally:
                 server.should_exit = True
                 worker.join()
-            return
 
         label = tk.StringVar(value="Starting local game…")
         tk.Label(window, textvariable=label, padx=18, pady=14).pack()
@@ -119,9 +118,37 @@ def run(window: tk.Tk | None):
             worker.join()
 
 
-def smoke_test(server, worker, origin):
+def smoke_test(server, worker, setup, resume):
+    from http.cookiejar import CookieJar
+    import json
     from urllib.error import HTTPError
-    from urllib.request import urlopen
+    from urllib.request import HTTPCookieProcessor, ProxyHandler, Request, build_opener
+    from uuid import uuid4
+
+    origin = setup.origin
+    browser = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
+    headers = {"Origin": origin, "Content-Type": "application/json", "X-Setup-Token": setup.token}
+
+    def request(path, body=None, expected=200):
+        data = None if body is None else json.dumps(body).encode()
+        try:
+            response = browser.open(Request(origin + path, data=data, headers=headers), timeout=5)
+        except HTTPError as error:
+            response = error
+        with response:
+            if response.status != expected:
+                raise RuntimeError(f"Offline smoke test failed at {path}.")
+            token = response.headers.get("X-CSRF-Token")
+            if token:
+                headers["X-CSRF-Token"] = token
+            raw = response.read()
+            return json.loads(raw) if raw and response.headers.get_content_type() == "application/json" else raw
+
+    def move(game_id, action, text=None):
+        body = {"submission_id": str(uuid4())}
+        if text is not None:
+            body["text"] = text
+        return request(f"/api/games/{game_id}/{action}", body)
 
     for _ in range(300):
         if server.started or not worker.is_alive():
@@ -129,17 +156,42 @@ def smoke_test(server, worker, origin):
         time.sleep(.1)
     if not server.started:
         raise RuntimeError("Bundled server failed to start.")
-    for path in ("/", "/campaign/progress", "/api/setup/status", "/api/health/db"):
-        with urlopen(origin + path, timeout=3) as response:
-            if response.status != 200 or not response.read():
-                raise RuntimeError("Bundled game failed its smoke test.")
-    try:
-        urlopen(origin + "/api/missing", timeout=3)
-    except HTTPError as error:
-        if error.code == 404:
-            smoke_test_model()
-            return
-    raise RuntimeError("Unknown API route did not return 404.")
+    for path in ("/", "/campaign/progress", "/api/health/db"):
+        request(path)
+    request("/api/missing", expected=404)
+    status = request("/api/setup/status")
+    if status["ai_configured"] or status["ready"] != bool(resume):
+        raise RuntimeError("Offline smoke test did not start with the expected settings.")
+    credentials = {"email": "installer-test@example.com", "password": "Installer smoke test password"}
+    if not resume:
+        request("/api/setup/save", {"configure_ai": False, "skip_email": True}, 204)
+        request("/api/auth/register", {**credentials, "username": "InstallerSmoke"}, 201)
+    request("/api/auth/login", credentials)
+    request("/api/games", {"mode": "ai"}, 424)
+    if resume:
+        saved = request(f"/api/games/{resume}")
+        if saved["mode"] != "practice" or saved["moves_used"] != 1 or saved["status"] != "playing":
+            raise RuntimeError("Offline game did not survive restart.")
+        if move(resume, "guess", "Elephant")["status"] != "won":
+            raise RuntimeError("Saved practice game could not be finished.")
+        smoke_test_model()
+        return
+
+    game = request("/api/games", {"mode": "practice"}, 201)
+    for _ in range(10):
+        answered = move(game["id"], "ask", "Is it an animal?")
+        if answered["history"][-1]["text"] != "yes":
+            raise RuntimeError("Practice question failed.")
+    if not move(game["id"], "hint")["hint_used"] or move(game["id"], "guess", "Elephant")["status"] != "won":
+        raise RuntimeError("Practice hint or win failed.")
+    game = request("/api/games", {"mode": "practice"}, 201)
+    for _ in range(20):
+        lost = move(game["id"], "guess", "Pencil")
+    if lost["status"] != "lost":
+        raise RuntimeError("Practice loss was not recorded.")
+    saved = request("/api/games", {"mode": "practice"}, 201)
+    move(saved["id"], "ask", "Is it an animal?")
+    return saved["id"]
 
 
 def smoke_test_model():
@@ -189,10 +241,25 @@ def remove_player_data(directory: Path):
 def main():
     if "--smoke-test" in sys.argv[1:]:
         try:
+            import httpx
+            from twenty import rules
+
+            if (settings_directory() / "settings.json").exists() or default_sqlite_path().exists():
+                raise RuntimeError("Use a disposable player profile for installer testing.")
+            for name in SETTING_NAMES:
+                os.environ.pop(name, None)
+
+            def block_external_http(*args, **kwargs):
+                raise AssertionError("Installer smoke tests do not contact external services.")
+
+            httpx.HTTPTransport.handle_request = block_external_http
+            httpx.AsyncHTTPTransport.handle_async_request = block_external_http
+            rules.pick_secret = lambda: "elephant"
             window = tk.Tk()
             window.withdraw()
             window.destroy()
-            run(None)
+            game_id = run(None)
+            run(None, resume=game_id)
         except Exception:
             raise SystemExit(1) from None
         return

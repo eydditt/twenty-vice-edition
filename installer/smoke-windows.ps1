@@ -47,7 +47,7 @@ try {
     if (-not (Test-Path (Join-Path $localData 'TWENTY-Vice\data\twenty_questions.sqlite3'))) {
         throw 'Silent uninstall did not keep the player database.'
     }
-    Write-Output 'Install, bundled runtime, database, deep link, API 404, and data retention smoke tests passed.'
+    Write-Output 'Install, no-key setup, offline practice win and loss, saved-game restart, and uninstall retention passed.'
 } finally {
     if ($listener) { $listener.Stop() }
     $env:APPDATA = $previousAppData

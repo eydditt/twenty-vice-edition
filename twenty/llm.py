@@ -27,6 +27,10 @@ class BadReply(RuntimeError):
     pass
 
 
+class AIHostUnavailable(RuntimeError):
+    pass
+
+
 def _official_http_options():
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_default_certs(ssl.Purpose.SERVER_AUTH)
@@ -60,6 +64,20 @@ def installed_key_rejected() -> bool:
     return _rejected_client is not None
 
 
+def installed_key_configured() -> bool:
+    if local_settings.installed_values is None:
+        return False
+    values = local_settings.effective(local_settings.installed_values)
+    return bool(values.get("OPENAI_API_KEY", "").strip() and values["OPENAI_MODEL"].strip())
+
+
+def require_ai_host() -> None:
+    if local_settings.installed_values is not None and (
+        not installed_key_configured() or installed_key_rejected()
+    ):
+        raise AIHostUnavailable()
+
+
 def reload_client() -> None:
     global _rejected_client
     _get_llm.cache_clear()
@@ -74,11 +92,13 @@ def _invoke(model, system: str, user: str, *, record: bool = True) -> str:
     except APIError as error:
         if record:
             meter.record(time.perf_counter() - started, None, None, failed=True)
-            if local_settings.installed_values is not None and isinstance(error, APIStatusError) and (
-                error.status_code in (401, 403, 404) or getattr(error, "code", None) == "insufficient_quota"
-            ):
-                if model is _get_llm():
+            if local_settings.installed_values is not None:
+                if isinstance(error, APIStatusError) and (
+                    error.status_code in (401, 403, 404)
+                    or getattr(error, "code", None) in ("insufficient_quota", "billing_hard_limit_reached")
+                ) and model is _get_llm():
                     _rejected_client = model
+                raise AIHostUnavailable() from None
         raise BadReply("The model request failed.") from None
     if record:
         tokens = reply.usage_metadata or {}
@@ -92,9 +112,12 @@ def ask(system: str, user: str):
         budget.reserve(system, user)
         model = budget.client
     else:
+        require_ai_host()
         try:
             model = _get_llm()
         except (RuntimeError, OSError, APIError, ValidationError):
+            if local_settings.installed_values is not None:
+                raise AIHostUnavailable() from None
             raise BadReply("The model is unavailable.") from None
         if model is _rejected_client:
             raise BadReply("Review the AI key and model in Settings.")

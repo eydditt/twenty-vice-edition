@@ -4,20 +4,22 @@ Walk through ten neon-noir districts, find each district's Informant, and identi
 
 ## Install and play
 
-Download the Windows or Linux installer from the [GitHub Releases page](https://github.com/eydditt/twenty-vice-edition/releases). The release workflow builds both native packages and publishes their SHA-256 checksums after the automated checks pass.
+Download your installer and its SHA-256 checksum from [GitHub Release v1.0.3](https://github.com/eydditt/twenty-vice-edition/releases/tag/v1.0.3).
 
-- **Windows 10/11 (64-bit):** `TWENTY-Vice-Setup-<version>.exe`
-- **Ubuntu 22.04+/Debian 12+ (64-bit):** `TWENTY-Vice-<version>.deb`
+- **Windows 10/11 (64-bit):** `TWENTY-Vice-Setup-1.0.3.exe`
+- **Ubuntu 22.04+/Debian 12+ (64-bit):** `TWENTY-Vice-1.0.3.deb`
 
 1. Download the installer for your operating system from Releases.
 2. On Windows, run the installer and follow the prompts. Because the installer is unsigned, SmartScreen may appear. After checking that the file and SHA-256 checksum came from this repository's release, choose **More info**, then **Run anyway**. On Linux, open the downloaded `.deb` package and select **Install**.
 3. Open **TWENTY: Vice Edition** from the desktop, Start menu, or applications menu. The launcher opens your default browser. Keep the launcher window open while playing.
-4. On first run, paste your own OpenAI API key, select **Test key**, then **Save and play**. Leave the default GPT-6 Luna model or choose a supported chat model in **Advanced model settings**. [Get an OpenAI API key](https://platform.openai.com/api-keys).
-5. Create an account, sign in, and choose **Campaign** or **Quick Play**.
+4. Select **Continue with Practice Mode**, create a local account, then sign in and choose **Campaign** or **Quick Play**. Practice Mode works offline from first launch without an API key.
+5. To enable **AI Host**, open **Settings → OpenAI and password recovery**, enter your own OpenAI API key, select **Test key**, then **Save and play**. The default model is GPT-6 Luna. [Get an OpenAI API key](https://platform.openai.com/api-keys).
 
-![TWENTY first-run setup with the masked OpenAI key field, Test key button and optional email settings](docs/first-run-setup.png)
+![TWENTY first-run setup with a Continue with Practice Mode button and optional OpenAI settings](docs/first-run-setup.png)
 
-**AI Host** sends questions and hints to OpenAI and bills your API account. **Test key** also makes one small request. The measured average cost per game is pending the required 20-game benchmark; see [the submission checklist](SUBMISSION_CHECKLIST.md). **Practice Mode** uses the local catalog and works offline after setup, with no model charges. Its answers can be unclear when a question has no supported catalog fact.
+**AI Host** requires internet access, a valid OpenAI API key, and available API credits. **Test key**, AI questions, and AI hints can incur API charges. A credit refusal shows a message and leaves the move available. **Practice Mode** uses the local catalog and makes no OpenAI requests. Its answers can be unclear when the catalog lacks evidence.
+
+The measured average cost per game is pending the required 20-game benchmark; the available API credits are exhausted. Measured latency and cost projections from that benchmark are pending as well. [Submission checklist](SUBMISSION_CHECKLIST.md)
 
 ## Assignment features
 

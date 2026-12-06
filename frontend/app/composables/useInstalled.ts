@@ -2,6 +2,7 @@
 interface InstalledStatus {
   ready: boolean
   mail: boolean
+  ai_configured: boolean
   rejected: boolean
   preferences: unknown
 }
@@ -10,6 +11,7 @@ export function useInstalled() {
   const status = useState<InstalledStatus | null>('vice:installed', () => null)
   const checked = useState('vice:installed-checked', () => false)
   const token = useState('vice:setup-token', () => '')
+  const aiAvailable = computed(() => !status.value || (status.value.ai_configured && !status.value.rejected))
 
   async function refresh() {
     try {
@@ -40,5 +42,5 @@ export function useInstalled() {
     })
   }
 
-  return { status, checked, token, refresh, capture, request }
+  return { status, checked, token, aiAvailable, refresh, capture, request }
 }

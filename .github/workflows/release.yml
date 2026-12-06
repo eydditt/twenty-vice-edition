@@ -143,6 +143,16 @@ jobs:
           VICE_GAME_PYTHON: python
           VICE_E2E_SQLITE: "1"
 
+      - name: Generate static frontend for installed-mode tests
+        run: npm run generate
+        working-directory: frontend
+
+      - name: Verify first-run Practice Mode and AI Host error handling
+        run: npx playwright test --config playwright.installed.config.ts
+        working-directory: frontend
+        env:
+          VICE_GAME_PYTHON: python
+
   build-windows:
     name: Build and smoke-test Windows installer
     runs-on: windows-2022
@@ -280,6 +290,14 @@ jobs:
           name: linux-installer
           path: release-assets/linux
 
+      - name: Verify Windows installer checksum
+        run: sha256sum -c *.sha256
+        working-directory: release-assets/windows
+
+      - name: Verify Linux installer checksum
+        run: sha256sum -c *.sha256
+        working-directory: release-assets/linux
+
       - name: Publish release with installers and checksums
         uses: softprops/action-gh-release@v2
         with:
@@ -294,4 +312,4 @@ jobs:
             TWENTY: Vice Edition — Windows and Linux installers.
 
             Each installer is accompanied by a SHA-256 checksum. Verify the checksum before running the installer.
-            Bring your own OpenAI API key for AI Host. Practice Mode works offline after setup.
+            Practice Mode works offline from first launch. AI Host requires your own OpenAI API key and available credits.

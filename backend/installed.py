@@ -57,6 +57,7 @@ class EmailSettings(BaseModel):
 
 
 class SaveRequest(KeyRequest):
+    configure_ai: bool = True
     email: EmailSettings | None = None
     skip_email: bool = False
 
@@ -82,6 +83,7 @@ class LocalSetup:
         self.origin = origin
         self.host = origin.removeprefix("http://")
         self.values = local_settings.load_local(directory)
+        self.setup_complete = (directory / "settings.json").is_file()
         self.token = token_urlsafe(32)
         self.fingerprint: bytes | None = None
         self.expires = 0.
@@ -112,8 +114,7 @@ class LocalSetup:
             raise HTTPException(403, "Open Settings from the TWENTY launcher to configure this device.")
 
     def ready(self) -> bool:
-        values = local_settings.effective(self.values)
-        return bool(values.get("OPENAI_API_KEY", "").strip() and values["OPENAI_MODEL"].strip())
+        return self.setup_complete
 
 
 def create_installed_app(
@@ -169,6 +170,7 @@ def create_installed_app(
     def status():
         return {
             "ready": setup.ready(), "mail": app.state.auth_settings.mail is not None,
+            "ai_configured": llm.installed_key_configured(),
             "rejected": llm.installed_key_rejected(), "preferences": setup.preferences,
         }
 
@@ -188,7 +190,7 @@ def create_installed_app(
         key = values.get("OPENAI_API_KEY", "").strip()
         return {
             "model": values.get("OPENAI_MODEL") or local_settings.DEFAULT_MODEL,
-            "saved_key": "••••" + key[-4:] if len(key) > 8 else ("••••" if key else ""),
+            "saved_key": "••••" if key else "",
             "model_override": "OPENAI_MODEL" in os.environ,
             "key_override": "OPENAI_API_KEY" in os.environ,
         }
@@ -225,16 +227,17 @@ def create_installed_app(
     @app.post("/api/setup/save", status_code=204, dependencies=[Depends(setup.authorize), Depends(require_json)])
     def save(body: SaveRequest):
         with setup.lock:
-            key, model = setup.key_pair(body)
-            if (
-                setup.fingerprint is None or time.monotonic() > setup.expires
-                or not hmac.compare_digest(setup.fingerprint, setup.digest(key, model))
-            ):
-                raise HTTPException(409, "Test this exact key and model before saving.")
             values = {**setup.values}
-            for name, value in (("OPENAI_API_KEY", key), ("OPENAI_MODEL", model)):
-                if name not in os.environ:
-                    values[name] = value
+            if body.configure_ai:
+                key, model = setup.key_pair(body)
+                if (
+                    setup.fingerprint is None or time.monotonic() > setup.expires
+                    or not hmac.compare_digest(setup.fingerprint, setup.digest(key, model))
+                ):
+                    raise HTTPException(409, "Test this exact key and model before saving.")
+                for name, value in (("OPENAI_API_KEY", key), ("OPENAI_MODEL", model)):
+                    if name not in os.environ:
+                        values[name] = value
             if body.skip_email or body.email is not None:
                 values = {name: value for name, value in values.items() if not name.startswith("SMTP_")}
                 if body.email is not None and not body.skip_email:
@@ -245,10 +248,12 @@ def create_installed_app(
             except (OSError, RuntimeError):
                 raise HTTPException(422, "Local settings could not be saved. Check file permissions and email settings.") from None
             setup.values = values
+            setup.setup_complete = True
             local_settings.installed_values = values
             app.state.auth_settings = auth
             setup.fingerprint = None
-            llm.reload_client()
+            if body.configure_ai:
+                llm.reload_client()
 
     @app.api_route("/{asset_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def frontend(asset_path: str):

@@ -6,6 +6,7 @@ import { levelById } from '~/utils/world/levels'
 import { allowWorldKey } from '~/utils/world/movement'
 import { modeName } from '~/utils/mission'
 import { stations } from '~/utils/preferences'
+import { AI_HOST_REQUIREMENTS } from '~/utils/api-errors'
 
 definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Vice City Campaign · TWENTY' })
@@ -14,7 +15,9 @@ const { player } = useSession()
 const { settings } = usePreferences()
 const sound = useSound()
 const { campaign, pending, error, load, startMission, failureStatus } = useCampaign()
-const mode = ref<Mode>(route.query.mode === 'practice' ? 'practice' : 'ai')
+const { aiAvailable } = useInstalled()
+const mode = ref<Mode>(route.query.mode === 'practice' || !aiAvailable.value ? 'practice' : 'ai')
+watch(aiAvailable, (available) => { if (!available) mode.value = 'practice' })
 const shell = ref<HTMLElement>()
 const world = ref<{ focus(): void; reset(): void }>()
 const pauseDialog = ref<HTMLDialogElement>()
@@ -175,7 +178,8 @@ onBeforeUnmount(() => {
         <div v-if="!hudOpen && !paused && !transitioning" class="world-command">
           <div v-if="!result" class="world-mode">
             <span v-if="campaign.active_mission_mode"><Radio :size="16" /> {{ modeName(shownMode) }} · Saved mission</span>
-            <label v-else>Mission mode <select v-model="mode" aria-label="Mission mode"><option value="ai">AI Host</option><option value="practice">Practice Mode</option></select></label>
+            <label v-else>Mission mode <select v-model="mode" aria-label="Mission mode"><option value="ai" :disabled="!aiAvailable">AI Host</option><option value="practice">Practice Mode</option></select></label>
+            <small v-if="!aiAvailable">{{ AI_HOST_REQUIREMENTS }} <NuxtLink class="text-link" to="/setup">Configure AI Host</NuxtLink></small>
             <small v-if="!campaign.active_mission_mode && mode === 'ai'">AI questions and hints may incur API costs.</small>
           </div>
           <div class="world-talk">

@@ -13,7 +13,7 @@ watch(() => installed.value?.rejected, (rejected) => {
   if (rejected && route.path !== '/setup') {
     void navigateTo({ path: '/setup', query: { next: route.path } })
   }
-}, { immediate: true, flush: 'post' })
+}, { flush: 'post' })
 onMounted(() => {
   const unmountPreferences = mountPreferences()
   const unmountSound = sound.mount()

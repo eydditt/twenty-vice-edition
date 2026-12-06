@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { BookOpen, Crosshair, History, LogOut, MapPinned, Play, Radio, Settings, Trophy, UserRound } from 'lucide-vue-next'
 import type { Game, Mode, Rankings } from '~/types/api'
-import { friendlyError } from '~/utils/api-errors'
+import { AI_HOST_REQUIREMENTS, friendlyError } from '~/utils/api-errors'
 import { modeName } from '~/utils/mission'
 
 definePageMeta({ middleware: 'auth' })
@@ -14,7 +14,9 @@ const saved = ref<Game | null>(null)
 const loading = ref(true)
 const starting = ref(false)
 const signingOut = ref(false)
-const mode = ref<Mode>('ai')
+const { aiAvailable } = useInstalled()
+const mode = ref<Mode>(aiAvailable.value ? 'ai' : 'practice')
+watch(aiAvailable, (available) => { if (!available) mode.value = 'practice' })
 const rank = ref<number | null>(null)
 const error = ref('')
 const links = [
@@ -90,10 +92,11 @@ async function signOut() {
           <p>Twenty moves. Ask, guess, or take the hint.</p>
           <fieldset class="mode-select">
             <legend>Game mode</legend>
-            <label :class="{ selected: mode === 'ai' }"><input v-model="mode" type="radio" value="ai"><span>AI Host</span><small>Live model</small></label>
+            <label :class="{ selected: mode === 'ai' }"><input v-model="mode" type="radio" value="ai" :disabled="!aiAvailable"><span>AI Host</span><small>{{ aiAvailable ? 'Live model' : 'Setup required' }}</small></label>
             <label :class="{ selected: mode === 'practice' }"><input v-model="mode" type="radio" value="practice"><span>Practice Mode</span><small>Offline rules</small></label>
           </fieldset>
           <p class="mode-help">{{ mode === 'ai' ? 'GPT-6 Luna understands natural-language questions. Internet and configured API access are required. Usage may incur a cost.' : 'The built-in catalog answers offline with no API cost. Unsupported questions may be unclear.' }}</p>
+          <p v-if="!aiAvailable" class="field-hint">{{ AI_HOST_REQUIREMENTS }} <NuxtLink class="text-link" to="/setup">Configure AI Host</NuxtLink></p>
           <div class="action-row">
             <button class="btn btn-primary" :disabled="starting" @click="start"><Crosshair :size="21" /> {{ starting ? 'Starting…' : 'New Game' }}</button>
             <NuxtLink v-if="saved" :to="'/game/' + saved.id" class="btn btn-secondary" @click="sound.play('select')"><Play :size="17" /> Continue Game</NuxtLink>

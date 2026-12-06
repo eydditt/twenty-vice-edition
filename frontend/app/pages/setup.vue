@@ -11,6 +11,7 @@ const key = ref('')
 const savedKey = ref('')
 const keyOverride = ref(false)
 const modelOverride = ref(false)
+const initialModel = ref(model.value)
 const provider = ref('custom')
 const email = ref('')
 const password = ref('')
@@ -23,6 +24,9 @@ const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const configuring = computed(() => Boolean(installed.token.value && installed.status.value))
+const ready = computed(() => installed.status.value?.ready)
+const unsavedAI = computed(() => Boolean(key.value || model.value !== initialModel.value) && !validated.value)
+const saveLabel = computed(() => validated.value ? 'Save and play' : ready.value ? 'Save settings' : 'Continue with Practice Mode')
 const keyBody = () => ({ key: key.value, model: model.value })
 const mailBody = () => ({ email: email.value, password: password.value, provider: provider.value, host: host.value, port: port.value, security: security.value })
 
@@ -54,6 +58,7 @@ onMounted(async () => {
   await action(async () => {
     const details = await installed.request<{ model: string, saved_key: string, key_override: boolean, model_override: boolean }>('details', {})
     model.value = details.model
+    initialModel.value = details.model
     savedKey.value = details.saved_key
     keyOverride.value = details.key_override
     modelOverride.value = details.model_override
@@ -77,35 +82,40 @@ function testEmail() {
 }
 
 function save() {
-  if (!validated.value) return
   return action(async () => {
-    await installed.request('save', { ...keyBody(), skip_email: emailMode.value === 'skip', email: emailMode.value === 'configure' ? mailBody() : null })
+    await installed.request('save', {
+      ...(validated.value ? keyBody() : {}),
+      configure_ai: validated.value,
+      skip_email: emailMode.value === 'skip',
+      email: emailMode.value === 'configure' ? mailBody() : null,
+    })
     key.value = ''
     password.value = ''
     await installed.refresh()
     await navigateTo(route.query.next ? safeReturnPath(route.query.next) : '/login')
-  }, 'Review your email settings and test the key before saving.')
+  }, 'Review your settings and try saving again.')
 }
 </script>
 
 <template>
   <section class="page-shell">
     <div class="auth-card glass" style="max-width: 42rem; margin-inline: auto">
-      <PageHeading title="Set up TWENTY" subtitle="Connect your OpenAI account before you play." />
+      <PageHeading title="Set up TWENTY" subtitle="Practice Mode works offline. Configure OpenAI only if you want AI Host." />
       <StatusPanel v-if="error" :message="error" error />
       <StatusPanel v-if="notice" :message="notice" />
-      <StatusPanel v-if="installed.status.value?.rejected" message="OpenAI rejected your key or model. Test and save an updated configuration." error />
+      <StatusPanel v-if="installed.status.value?.rejected" message="OpenAI rejected your key or model. Test and save an updated configuration to use AI Host." error />
       <p v-if="!configuring">To configure this device, select <strong>Open Settings</strong> in the TWENTY launcher window.</p>
       <form v-else class="form-stack" @submit.prevent="save">
         <fieldset :disabled="busy" class="form-stack setup-fields">
-          <label class="field">OpenAI API key<input v-model.trim="key" type="password" autocomplete="off" maxlength="512" :placeholder="savedKey || 'Paste your OpenAI API key'" :required="!savedKey && !keyOverride" :disabled="keyOverride"></label>
+          <label class="field">OpenAI API key (optional)<input v-model.trim="key" type="password" autocomplete="off" maxlength="512" :placeholder="savedKey || 'Paste your OpenAI API key'" :disabled="keyOverride"></label>
           <a class="text-link" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">Where do I get a key?</a>
           <details>
             <summary>Advanced model settings</summary>
-            <label class="field">OpenAI model<input v-model.trim="model" required maxlength="128" :disabled="modelOverride"></label>
+            <label class="field">OpenAI model<input v-model.trim="model" maxlength="128" :disabled="modelOverride"></label>
           </details>
           <p class="field-hint">Test key sends one small request billed to your OpenAI account.</p>
           <button class="btn btn-secondary" type="button" :disabled="!(key || savedKey || keyOverride) || !model" @click="testKey">Test key</button>
+          <p v-if="unsavedAI" class="field-hint">Test the key to save changes to AI Host. You can continue with the current AI settings.</p>
           <label class="field">Password recovery email
             <select v-model="emailMode">
               <option value="skip">Skip email</option>
@@ -127,8 +137,8 @@ function save() {
             <button class="btn btn-secondary" type="button" :disabled="!email || !password" @click="testEmail">Test email</button>
           </template>
           <p v-else-if="emailMode === 'skip'" class="field-hint">A forgotten password cannot be recovered until email is configured.</p>
-          <button class="btn btn-primary" type="submit" :disabled="!validated">{{ busy ? 'Please wait…' : 'Save and play' }}</button>
-          <NuxtLink v-if="installed.status.value?.ready" to="/settings">Back to Settings</NuxtLink>
+          <button class="btn btn-primary" type="submit">{{ busy ? 'Please wait…' : saveLabel }}</button>
+          <NuxtLink v-if="ready" to="/settings">Back to Settings</NuxtLink>
         </fieldset>
       </form>
     </div>

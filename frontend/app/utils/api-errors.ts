@@ -1,4 +1,5 @@
 export type AuthField = 'email' | 'username' | 'password' | 'new_password' | 'current_password'
+export const AI_HOST_REQUIREMENTS = 'AI Host requires a working API key, available OpenAI credits, and an internet connection. Practice Mode works offline.'
 const authFields = new Set<string>(['email', 'username', 'password', 'new_password', 'current_password'])
 
 export class ApiError extends Error {
@@ -19,6 +20,7 @@ const messages: Record<number, string> = {
   404: 'That record could not be found.',
   409: 'This action conflicts with the current state.',
   422: 'Check the highlighted requirements and try again.',
+  424: AI_HOST_REQUIREMENTS,
   429: 'Too many requests. Wait a moment before trying again.',
   502: 'The game service is temporarily unavailable.',
   503: 'The game service is temporarily unavailable.',

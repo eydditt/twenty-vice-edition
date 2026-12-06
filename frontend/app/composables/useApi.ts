@@ -36,9 +36,12 @@ export function useApi() {
       })
       const refreshed = res.headers.get('X-CSRF-Token')
       if (refreshed) csrf.value = refreshed
-      if (installed.value && res.headers.get('X-Twenty-Reconfigure') === '1') installed.value.rejected = true
       return res._data as T
     } catch (error) {
+      const response = (error as { response?: Response } | undefined)?.response
+      if (installed.value && response?.status === 424 && response.headers.get('X-Twenty-Reconfigure') === '1') {
+        installed.value.rejected = true
+      }
       throw toApiError(error)
     }
   }

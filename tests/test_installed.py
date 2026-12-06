@@ -57,6 +57,8 @@ def mock_provider(monkeypatch):
         requests.append((str(request.url), body))
         if request.headers["authorization"] == "Bearer offline-wrong":
             return httpx.Response(401, json={"error": {"message": "Simulated secret provider detail"}})
+        if request.headers["authorization"] == "Bearer offline-quota":
+            return httpx.Response(429, json={"error": {"code": "insufficient_quota", "message": "Simulated secret provider detail"}})
         hint = "Give a hint." == body["messages"][-1]["content"]
         content = '{"hint":"It can use tools."}' if hint else '{"answer":"yes"}'
         return httpx.Response(200, json={
@@ -153,6 +155,64 @@ def test_environment_precedence_and_atomic_failed_save(standalone, monkeypatch):
     assert llm.openai_settings()["api_key"] == "from-environment"
 
 
+def test_fresh_offline_setup_practice_and_restart(standalone, monkeypatch, sqlite_settings):
+    client, setup, _, assets = standalone
+    monkeypatch.setattr("twenty.rules.pick_secret", lambda: "elephant")
+    monkeypatch.setattr("twenty.llm._build_llm", lambda *args, **kwargs: pytest.fail("Offline gameplay loaded a model"))
+    assert not (setup.directory / "settings.json").exists()
+    assert call(client, setup, "save", {"configure_ai": False, "skip_email": True}).status_code == 204
+    assert "OPENAI_API_KEY" not in json.loads((setup.directory / "settings.json").read_text())
+    status = client.get("/api/setup/status").json()
+    assert status["ready"] and not status["ai_configured"]
+
+    headers = {"Origin": ORIGIN}
+    creds = {"email": "offline@example.com", "password": "Fixture offline password"}
+    assert client.post("/api/auth/register", json={**creds, "username": "Offline_Player"}, headers=headers).status_code == 201
+    login = client.post("/api/auth/login", json=creds, headers=headers)
+    assert login.status_code == 200
+    headers["X-CSRF-Token"] = login.headers["X-CSRF-Token"]
+    assert client.post("/api/games", json={"mode": "ai"}, headers=headers).status_code == 424
+    campaign = client.get("/api/campaign").json()
+    request = {"campaign_id": campaign["id"], "expected_revision": campaign["revision"]}
+    assert client.post("/api/campaign/mission", json={**request, "mode": "ai"}, headers=headers).status_code == 424
+    mission = client.post("/api/campaign/mission", json={**request, "mode": "practice"}, headers=headers)
+    assert mission.status_code == 200
+    game_id = mission.json()["game"]["id"]
+
+    def play(browser, game_id, action, text=None):
+        body = {"submission_id": str(uuid4())}
+        if text is not None:
+            body["text"] = text
+        response = browser.post(f"/api/games/{game_id}/{action}", json=body, headers=headers)
+        assert response.status_code == 200
+        return response.json()
+
+    for _ in range(10):
+        game = play(client, game_id, "ask", "Is it an animal?")
+        assert game["history"][-1]["text"] == "yes"
+    assert game["hint_available"]
+    assert play(client, game_id, "hint")["hint_used"]
+
+    restarted = LocalSetup(setup.directory, ORIGIN)
+    app = create_installed_app(restarted, assets, sqlite_settings)
+    with TestClient(app, base_url=ORIGIN, client=("127.0.0.1", 23456)) as browser:
+        assert browser.get("/api/setup/status").json()["ready"]
+        login = browser.post("/api/auth/login", json=creds, headers={"Origin": ORIGIN})
+        assert login.status_code == 200
+        headers["X-CSRF-Token"] = login.headers["X-CSRF-Token"]
+        restored = browser.get(f"/api/games/{game_id}").json()
+        assert restored["mode"] == "practice" and restored["moves_used"] == 11 and restored["hint_used"]
+        assert browser.get("/api/campaign").json()["active_mission_id"] == game_id
+        winner = play(browser, game_id, "guess", "elephant")
+        assert winner["status"] == "won"
+        assert browser.get("/api/campaign").json()["current_level"] == 2
+        game = browser.post("/api/games", json={"mode": "practice"}, headers=headers).json()
+        for _ in range(20):
+            game = play(browser, game["id"], "guess", "Definitely not an elephant")
+        assert game["status"] == "lost" and game["remaining_moves"] == 0
+        assert browser.get("/api/leaderboard").status_code == 200
+
+
 def test_skipped_email_and_configured_reset_link(standalone, monkeypatch):
     client, setup, app, _ = standalone
     mock_provider(monkeypatch)
@@ -171,8 +231,8 @@ def test_skipped_email_and_configured_reset_link(standalone, monkeypatch):
     monkeypatch.setattr("backend.installed.send_mail", lambda mail, message: deliveries.append((mail.host, message["To"])))
     assert call(client, setup, "test-email", email_settings).status_code == 200
     assert deliveries == [("smtp.gmail.com", "fixture@gmail.com")]
-    assert call(client, setup, "test-key", KEY).status_code == 200
-    assert call(client, setup, "save", {**KEY, "email": email_settings}).status_code == 204
+    assert call(client, setup, "save", {"configure_ai": False, "email": email_settings}).status_code == 204
+    assert llm.openai_settings()["api_key"] == KEY["key"]
     assert client.get("/api/setup/status").json()["mail"]
     links = []
     monkeypatch.setattr("backend.services.email.send_reset_email", lambda mail, user, link: links.append(link))
@@ -194,11 +254,13 @@ def test_preference_survives_port_change(standalone):
     assert LocalSetup(setup.directory, "http://127.0.0.1:18452").preferences == body
 
 
-def test_rejected_live_key_keeps_practice_available(standalone, monkeypatch):
+@pytest.mark.parametrize("unavailable_key", ["offline-wrong", "offline-quota"])
+def test_rejected_live_key_keeps_practice_available(standalone, monkeypatch, unavailable_key):
     client, setup, _, _ = standalone
-    monkeypatch.setenv("OPENAI_API_KEY", "offline-wrong")
+    monkeypatch.setenv("OPENAI_API_KEY", unavailable_key)
     monkeypatch.setenv("OPENAI_MODEL", "gpt-6-luna")
     requests = mock_provider(monkeypatch)
+    assert call(client, setup, "save", {"configure_ai": False, "skip_email": True}).status_code == 204
     headers = {"Origin": ORIGIN}
     values = {"email": "practice@example.com", "username": "Practice_Player", "password": "Fixture account password"}
     assert client.post("/api/auth/register", json=values, headers=headers).status_code == 201
@@ -206,16 +268,21 @@ def test_rejected_live_key_keeps_practice_available(standalone, monkeypatch):
     assert login.status_code == 200
     headers["X-CSRF-Token"] = login.headers["X-CSRF-Token"]
 
-    def ask(mode):
-        game = client.post("/api/games", json={"mode": mode}, headers=headers).json()
-        return client.post(f"/api/games/{game['id']}/ask", json={
+    def ask(game_id):
+        return client.post(f"/api/games/{game_id}/ask", json={
             "text": "Is it an animal?", "submission_id": str(uuid4()),
         }, headers=headers)
 
-    response = ask("ai")
-    assert response.json()["history"][-1]["text"] == "unclear"
+    game = client.post("/api/games", json={"mode": "ai"}, headers=headers).json()
+    response = ask(game["id"])
+    assert response.status_code == 424
+    assert "available OpenAI credits" in response.json()["detail"]
+    assert "Simulated secret provider detail" not in response.text
     assert response.headers["X-Twenty-Reconfigure"] == "1"
-    assert ask("practice").status_code == 200
+    assert client.get(f"/api/games/{game['id']}").json()["moves_used"] == 0
+    assert ask(game["id"]).status_code == 424
+    practice = client.post("/api/games", json={"mode": "practice"}, headers=headers).json()
+    assert ask(practice["id"]).status_code == 200
     assert len(requests) == 1
 
 

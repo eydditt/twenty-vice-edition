@@ -37,6 +37,14 @@ if sys.platform == "win32":
             else (name, source, kind)
             for name, source, kind in analysis.binaries
         ]
+elif sys.platform.startswith("linux"):
+    runtime_lib = Path(sys.base_prefix) / "lib"
+    tk_libraries = {"libtcl8.6.so", "libtk8.6.so"}
+    if all((runtime_lib / name).is_file() for name in tk_libraries):
+        analysis.binaries = [
+            (name, str(runtime_lib / name), kind) if name in tk_libraries else (name, source, kind)
+            for name, source, kind in analysis.binaries
+        ]
 pyz = PYZ(analysis.pure)
 exe = EXE(
     pyz, analysis.scripts, [], exclude_binaries=True, name="TWENTY-Vice",

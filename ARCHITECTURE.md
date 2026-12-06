@@ -63,6 +63,8 @@ The installed launcher runs one application, using routers directly under `/api`
 
 ## Privacy and recovery
 
-The API key and SMTP password go from the setup form to the loopback backend and are never sent back in full. A fresh launcher token and exact Host and Origin checks protect setup writes. Credentials are saved atomically to an owner-only per-user settings file. Environment variables have precedence. Installed mode skips the developer dotenv files. Developer credentials stay in private files or environment variables. The launcher pins live calls to the official OpenAI API.
+First-run setup can save local preferences without credentials, and account and Practice Mode requests use only the local backend and built-in catalog. AI Host is configured separately. If OpenAI rejects a request, the installed API reports that AI Host is unavailable and preserves the current move count.
+
+The optional API key and SMTP password go from the setup form to the loopback backend. Responses indicate only whether a key is saved. A fresh launcher token and exact Host and Origin checks protect setup writes. Credentials are saved atomically to an owner-only per-user settings file. Environment variables have precedence. Installed mode skips the developer dotenv files. Developer credentials stay in private files or environment variables. The launcher pins live calls to the official OpenAI API.
 
 Password hashes use Argon2. Session cookies are HttpOnly and authenticated writes require a CSRF header. Game IDs are immutable, user identity is casefolded for uniqueness, and the secret stays server-side during play. SMTP is optional. With SMTP off, forgot-password issues no reset token. With SMTP configured, a link points at the running origin and expires in 30 minutes. Its token is single-use and successful reset revokes old sessions.

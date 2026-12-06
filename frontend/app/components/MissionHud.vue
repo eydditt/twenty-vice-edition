@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowLeft, CircleHelp, Crosshair, Lightbulb, Radio, RefreshCw, Target } from 'lucide-vue-next'
 import type { Action, Game, Move } from '~/types/api'
-import { ApiError, friendlyError } from '~/utils/api-errors'
+import { AI_HOST_REQUIREMENTS, ApiError, friendlyError } from '~/utils/api-errors'
 import { historyKind, newerGame } from '~/utils/game'
 import { categoryInfo, modeName, nearLatest } from '~/utils/mission'
 
@@ -13,6 +13,7 @@ const id = props.id
 const session = useSession()
 const sound = useSound()
 const launcher = useGameLaunch()
+const { aiAvailable } = useInstalled()
 const game = ref<Game | null>(props.seed ?? null)
 const loading = ref(true)
 const busy = ref(false)
@@ -46,6 +47,7 @@ onBeforeUnmount(() => {
 const storageKey = computed(() => `vice:pending:${session.player.value?.id}:${id}`)
 const count = computed(() => [...text.value].length)
 const disabled = computed(() => busy.value || Boolean(pending.value) || game.value?.status !== 'playing')
+const aiBlocked = computed(() => game.value?.mode === 'ai' && !aiAvailable.value)
 const category = computed(() => categoryInfo(game.value?.category ?? ''))
 const remaining = computed(() => game.value?.status === 'playing' ? game.value.remaining_moves : 20)
 watch(remaining, value => { sound.tension.value = value <= 1 ? 2 : value <= 5 ? 1 : 0 })
@@ -132,6 +134,7 @@ watch(() => props.visible, visible => {
 async function submit(action: Action, retry = false) {
   if (busy.value || !game.value) return
   if (!retry && disabled.value) return
+  if (!retry && action !== 'guess' && aiBlocked.value) return
   const inputText = text.value.trim()
   if (!retry && action !== 'hint' && ([...inputText].length < 2 || [...inputText].length > 200)) {
     error.value = 'Enter between 2 and 200 characters.'
@@ -162,7 +165,7 @@ async function submit(action: Action, retry = false) {
     if (!active) return
     error.value = friendlyError(err)
     interrupted.value = err instanceof ApiError && [0, 502, 503].includes(err.status)
-    if (err instanceof ApiError && [400, 401, 403, 404, 409, 422].includes(err.status)) {
+    if (err instanceof ApiError && [400, 401, 403, 404, 409, 422, 424].includes(err.status)) {
       storeMove(null)
       if (err.status === 409) await load()
     }
@@ -229,13 +232,16 @@ async function again() {
         </div>
         <div class="conversation-controls">
           <StatusPanel v-if="error" error :message="error" />
+          <StatusPanel v-if="aiBlocked && game.status === 'playing'" :message="AI_HOST_REQUIREMENTS">
+            <NuxtLink class="text-link" to="/setup">Configure AI Host</NuxtLink>
+          </StatusPanel>
           <div v-if="pending && !busy" class="retry-panel"><p>A move is awaiting confirmation. Retry it to check the result without using another move.</p><button class="btn btn-secondary" @click="submit(pending.action, true)"><RefreshCw :size="17" /> Retry move</button></div>
           <form v-if="game.status === 'playing'" class="move-form" @submit.prevent="submit('ask')">
             <label class="field"><span>Question or guess</span><input ref="input" v-model="text" autocomplete="off" maxlength="200" placeholder="Ask about the secret…" :disabled="disabled" aria-describedby="move-count"></label>
             <div class="move-actions"><div class="action-row">
-              <button class="btn btn-primary" type="submit" :disabled="disabled || count < 2"><CircleHelp :size="18" /> Ask</button>
+              <button class="btn btn-primary" type="submit" :disabled="disabled || aiBlocked || count < 2"><CircleHelp :size="18" /> Ask</button>
               <button class="btn btn-secondary" type="button" :disabled="disabled || count < 2" @click="submit('guess')"><Target :size="18" /> Guess</button>
-              <button class="btn btn-quiet" type="button" :disabled="disabled || !game.hint_available" @click="submit('hint')"><Lightbulb :size="18" /> Hint</button>
+              <button class="btn btn-quiet" type="button" :disabled="disabled || aiBlocked || !game.hint_available" @click="submit('hint')"><Lightbulb :size="18" /> Hint</button>
             </div><span id="move-count">{{ count }}/200</span></div>
           </form>
           <div v-else id="mission-result" tabindex="-1" class="mission-result">

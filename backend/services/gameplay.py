@@ -15,10 +15,18 @@ from backend.models import CampaignMission, Game, GameTurnReservation, TurnSubmi
 from backend.security import digest_token
 from backend.services import campaign
 from backend.transactions import begin_write, is_sqlite
-from twenty import rules
+from twenty import llm, rules
 from twenty.graph import GameState, build_graph
 
 TURN_LEASE = timedelta(seconds=60)
+AI_HOST_MESSAGE = "AI Host requires a working API key, available OpenAI credits, and an internet connection. Practice Mode works offline."
+
+
+def require_ai_host() -> None:
+    try:
+        llm.require_ai_host()
+    except llm.AIHostUnavailable:
+        raise HTTPException(status_code=424, detail=AI_HOST_MESSAGE) from None
 
 
 def snapshot(game: Game) -> GameState:
@@ -99,6 +107,8 @@ def game_history(db: Session, user_id: UUID, limit: int, offset: int) -> GameHis
 
 
 def new_game(db: Session, user_id: UUID, mode: GameMode) -> Game:
+    if mode == "ai":
+        require_ai_host()
     state: GameState = {
         "secret_id": rules.pick_secret(), "used": 0, "hinted": False,
         "history": [], "status": "playing", "practice": mode == "practice",
@@ -136,6 +146,12 @@ class GameService:
     def __init__(self):
         self.graph = build_graph(None)
 
+    def run_turn(self, state: GameState) -> dict:
+        try:
+            return self.graph.invoke(state)
+        except llm.AIHostUnavailable:
+            raise HTTPException(status_code=424, detail=AI_HOST_MESSAGE) from None
+
     def play(
         self, db: Session, user_id: UUID, game_id: UUID,
         submission_id: UUID, action: MoveAction, text: str | None = None,
@@ -148,7 +164,7 @@ class GameService:
         previous = replay(db, game_id, submission_id, fingerprint)
         if previous is not None:
             return previous
-        updated = self.graph.invoke(checked_turn(game, turn))
+        updated = self.run_turn(checked_turn(game, turn))
         result = save_turn(db, game, submission_id, fingerprint, updated)
         db.commit()
         return result
@@ -170,7 +186,11 @@ class GameService:
         finally:
             db.rollback()
 
-        updated = self.graph.invoke(state)
+        try:
+            updated = self.run_turn(state)
+        except HTTPException:
+            release_turn(db, game_id, submission_id, lease)
+            raise
         try:
             begin_write(db)
             game = owned_game(db, user_id, game_id)
@@ -216,6 +236,8 @@ def checked_turn(game: Game, turn: dict) -> GameState:
         state["turn"] = rules.clean_move(turn)
     except rules.BadMove as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
+    if not state["practice"] and state["turn"]["action"] in ("ask", "hint"):
+        require_ai_host()
     return state
 
 
