@@ -21,7 +21,7 @@ The game includes a ten-district campaign, a 3D Three.js world with a Canvas fal
 
 ## Verification and release
 
-The GitHub Actions workflow `.github/workflows/release.yml` is configured to run:
+The GitHub Actions workflow `.github/workflows/release-ci.yml` is configured to run:
 
 - Backend tests using a dedicated PostgreSQL role and test database.
 - Frontend unit tests and Nuxt type checking.
