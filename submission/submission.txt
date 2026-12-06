@@ -1,2 +1,0 @@
-GitHub Repository: https://github.com/eydditt/twenty-vice-edition
-Model: GPT-6 Luna (gpt-6-luna)
