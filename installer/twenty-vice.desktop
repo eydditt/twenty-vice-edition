@@ -1,0 +1,14 @@
+
+[Desktop Entry]
+Name=TWENTY: Vice Edition
+Comment=Play Twenty Questions
+Exec=/usr/bin/twenty-vice
+Icon=twenty-vice
+Terminal=false
+Type=Application
+Categories=Game;
+Actions=RemoveData;
+
+[Desktop Action RemoveData]
+Name=Remove player data…
+Exec=/usr/bin/twenty-vice --remove-data

@@ -1,0 +1,96 @@
+﻿.site--world { min-height:100dvh }
+.site--world .site-footer { display:none }
+.site--world .site-main { min-height:0 }
+.campaign-shell { position:relative; display:flex; flex-direction:column; height:calc(100dvh - 75px); min-height:460px; background:#110c22 }
+.campaign-shell:fullscreen { height:100dvh; width:100%; overflow:auto }
+.campaign-menu-card { display:flex; align-items:center; flex-wrap:wrap; gap:1.05rem; padding:clamp(.9rem,2vw,1.4rem); margin:0 0 1.1rem; background:radial-gradient(ellipse at 14% 60%,#4f294d,transparent 60%),linear-gradient(120deg,#20142f,#151629); }
+.campaign-menu-crest { display:grid; place-items:center; width:62px; height:62px; color:#ffc488; background:#21152d; border:1px solid #ffb27e7a; border-radius:14px }
+.campaign-menu-info { flex:1; min-width:min(100%,18rem) }
+.campaign-menu-info h2 { font-size:clamp(1.9rem,3.4vw,3.1rem); text-transform:uppercase; margin:.12rem 0 .28rem }
+.campaign-menu-info p:last-child { color:var(--muted) }
+.world-banner,.world-footer { flex:none; display:flex; align-items:center; justify-content:space-between; gap:.7rem; padding:.7rem clamp(.8rem,3vw,2.4rem); background:linear-gradient(105deg,#25132e,#141526); border-bottom:1px solid #a56d9e52 }
+.world-title h1 { font:800 clamp(2rem,4.3vw,4rem)/.95 var(--heading); text-transform:uppercase; margin:.1rem 0 .23rem }
+.world-title p { color:#ffe0d2; font-size:.9rem; line-height:1.28 }
+.world-actions { flex:none; display:flex; align-items:center; gap:.3rem }
+.world-screen { position:relative; isolation:isolate; flex:1; min-height:0; overflow:hidden; background:radial-gradient(ellipse at center,#522943,#18132c 75%) }
+.world-view,.world-canvas { position:absolute; inset:0; width:100%; height:100% }
+.world-view:focus-visible { outline:3px solid var(--cyan); outline-offset:-4px }
+.world-view canvas { display:block; width:100%; height:100%; touch-action:none }
+.world-view canvas[style*="display: none"] { display:none }
+.world-load { position:absolute; top:35%; left:50%; transform:translateX(-50%); width:min(36rem,92%) }
+.world-footer { font-size:.78rem; padding-block:.45rem; border-top:1px solid #a56d9e52; border-bottom:0; color:#e6d3eb; font-weight:600; }
+.campaign-shell kbd { border:1px solid #c293bd68; border-radius:4px; color:#ffe8ed; padding:.08rem .26rem; background:#171122; font:700 .76em var(--mono); margin-inline:.18rem }
+.world-radar { position:absolute; right:clamp(.65rem,2vw,1.6rem); top:.8rem; width:clamp(105px,13vw,176px); padding:.45rem; background:#130e23ed; border:1px solid #be92ad7a; border-radius:8px; box-shadow:0 4px 22px #0e092983; font-size:.75rem; }
+.world-radar svg { display:block; width:100%; height:auto; background:#29223e; margin:.3rem 0; border-radius:3px }
+.radar-legend { display:flex; align-items:center; gap:.38rem; color:#dcfff6 }
+.radar-legend i { width:.48rem; height:.48rem; border-radius:50%; background:#80ffe9 }
+.world-command { display:flex; align-items:end; justify-content:space-between; gap:.7rem; position:absolute; z-index:2; bottom:1.15rem; left:clamp(.7rem,2vw,1.5rem); right:clamp(.7rem,2vw,1.5rem); pointer-events:none; }
+.world-command > div { pointer-events:auto; padding:.65rem .85rem; border:1px solid #d693b384; border-radius:8px; background:#130d22ed; }
+.world-command .world-talk { margin-left:auto; display:flex; align-items:center; gap:.75rem; }
+.world-talk span { font:700 1.15rem var(--heading); color:#ffd6c3; text-transform:uppercase; }
+.world-mode { display:flex; flex-direction:column; color:#ffe5e9; font-size:.85rem; gap:.2rem; }
+.world-mode small { color:#f0c6d4 }
+.world-mode select { border:1px solid #ad81ad; border-radius:4px; color:#fff; background:#251834; padding:.24rem; font:inherit; }
+.world-touch { display:none; position:absolute; z-index:2; left:.7rem; bottom:5.7rem; grid-template:repeat(2,44px)/repeat(3,44px); gap:.2rem; touch-action:none }
+.world-touch button { touch-action:none; border:1px solid #f2a7c788; border-radius:8px; background:#1b132ce8; color:#ffe7d0; font-size:1.2rem; line-height:1; }
+.world-touch button:active { background:#78456d; }
+.world-key-w { grid-area:1/2 }
+.world-key-a { grid-area:2/1 }
+.world-key-s { grid-area:2/2 }
+.world-key-d { grid-area:2/3 }
+.world-message { position:absolute; z-index:6; top:.55rem; left:.65rem; right:.65rem; width:fit-content; max-width:calc(100% - 1.3rem); }
+.world-conversation { position:absolute; inset:0; z-index:5; overflow:auto; background:radial-gradient(ellipse at top,#291538,#141126 80%); }
+.world-conversation .game-shell { display:flex; flex-direction:column; width:min(1160px,100% - 1.8rem); height:100%; min-height:0; padding-block:.6rem }
+.world-conversation .mission-grid { flex:1; min-height:0; align-items:stretch; }
+.world-conversation .conversation { min-height:0 }
+.world-conversation .thread-wrap { flex:1; min-height:130px }
+.world-conversation .thread { height:100%; min-height:0 }
+.world-conversation .game-shell .page-heading h1 { font-size:clamp(2.3rem,4vw,3.4rem) }
+.world-conversation .mission-sidebar { align-content:start }
+.world-conversation .host-card img { height:clamp(88px,19vh,196px) }
+.world-hud-error { margin:.7rem }
+.district-arrival { position:absolute; z-index:7; inset:0; display:grid; place-content:center; justify-items:center; gap:.85rem; text-align:center; background:radial-gradient(ellipse at 50% 58%,#502945db,#100922f5); animation:district-enter .45s ease-out both }
+.district-arrival h2,.campaign-finale h1 { font:800 clamp(3.05rem,9vw,7.6rem)/.92 var(--heading); text-transform:uppercase; color:#ffdfb1; }
+@keyframes district-enter { from { opacity:.25 } to { opacity:1 } }
+.campaign-counter { display:grid; gap:.35rem; margin-bottom:1rem; color:#ffeddf }
+.campaign-counter progress { width:min(100%,38rem); accent-color:#ff88b1 }
+.district-list { padding:0; margin:0 0 1rem; list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem }
+.district-card { display:flex; align-items:center; flex-wrap:wrap; gap:.7rem; padding:.8rem; }
+.district-card > div:nth-child(2) { flex:1; min-width:10rem }
+.district-card h2 { font-size:1.45rem; }
+.district-card p { color:var(--muted); font-size:.85rem; margin:.25rem 0 .45rem; }
+.district-mark { width:3.3rem; height:2.75rem; display:flex; justify-content:center; align-items:center; gap:.24rem; border:1px solid #cb8ca8; border-radius:9px; background:linear-gradient(135deg,#6c375e,#211a36 60%); color:#ffcd95; font:800 1.13rem var(--heading); }
+.district-card .locked { border-color:#926f9a; color:#efdbf1; background:#30253c; white-space:normal }
+.campaign-finale { display:grid; place-items:center; text-align:center; flex:1; isolation:isolate; position:relative; overflow:auto; padding:1rem; }
+.campaign-finale::before { content:''; position:absolute; inset:0; z-index:-1; background:radial-gradient(ellipse at 50% 35%,#9858376b,#140e24e8 77%); }
+.finale-content { display:grid; justify-items:center; gap:.47rem; padding:clamp(1rem,4vw,3rem); background:#241629b3; border:1px solid #e9a56885; border-radius:18px; box-shadow:0 21px 70px #110923d0; }
+.finale--animated .finale-content { animation:finale-rise .85s ease-out both }
+@keyframes finale-rise { from { opacity:.55; transform:translateY(12px) scale(.97) } to { opacity:1; transform:none } }
+.finale-tagline { font:700 clamp(1.1rem,2.5vw,1.7rem) var(--heading); text-transform:uppercase; color:#ffd9ab }
+.finale-content .action-row { justify-content:center; margin-top:.6rem }
+@media (pointer:coarse), (max-width:800px) { .world-touch { display:grid } }
+@media (max-width:760px) {
+  .campaign-shell { height:calc(100dvh - 66px); min-height:490px; }
+  .world-banner,.world-footer { padding-inline:.55rem; }
+  .world-banner { align-items:start }
+  .world-title p { max-width:25ch; font-size:.75rem }
+  .world-actions .world-progress-link,.world-actions .btn span { display:none }
+  .world-actions .btn { min-width:40px; padding-inline:.28rem }
+  .world-actions .icon-button { min-width:36px; width:36px }
+  .world-command { bottom:.5rem; gap:.25rem }
+  .world-command .world-talk { flex-direction:column; align-items:stretch; gap:.15rem; }
+  .world-command > div { padding:.36rem .44rem }
+  .world-command .btn { min-height:38px; padding-inline:.45rem }
+  .world-talk span { font-size:.73rem; text-align:center }
+  .world-mode { max-width:58%; font-size:.72rem }
+  .world-mode small { line-height:1.22 }
+  .world-footer { gap:.2rem; font-size:.68rem }
+  .world-footer > span { max-width:60%; line-height:1.4; opacity:.9 }
+  .world-footer .text-link { font-size:.72rem }
+  .district-list { grid-template-columns:1fr; }
+  .world-conversation .game-shell { height:auto; min-height:100%; width:calc(100% - .9rem) }
+  .world-conversation .mission-grid { display:flex; flex-direction:column; }
+  .world-conversation .mission-sidebar { display:grid; grid-template-columns:1fr 1.25fr; gap:.4rem }
+  .world-conversation .host-card img { height:65px }
+  .world-conversation .thread { height:clamp(125px,23dvh,220px) }
+}
